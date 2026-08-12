@@ -161,15 +161,24 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
           </select>
           <span class="error-msg">Este campo es obligatorio.</span>
         </div>
-        <div class="field" id="f-terr">
-          <label>Territorio<span class="req">*</span></label>
-          <select required>
-            <option value="">Seleccione territorio...</option>
-            <option>Comuna 1 · UPZ Norte · Barrio A</option>
-            <option>Comuna 2 · UPZ Centro · Barrio B</option>
-            <option>Comuna 3 · UPZ Sur · Barrio C</option>
+        <div class="field" id="f-localidad">
+          <label>Localidad<span class="req">*</span></label>
+          <select id="sel-localidad" required>
+            <option value="">Seleccione localidad...</option>
+            <option>Suroccidente</option>
+            <option>Metropolitana</option>
+            <option>Suroriente</option>
+            <option>Norte-Centro Histórico</option>
+            <option>Riomar</option>
           </select>
           <span class="error-msg">Este campo es obligatorio.</span>
+        </div>
+        <div class="field" id="f-terr">
+          <label>Barrio / Territorio<span class="req">*</span></label>
+          <select id="sel-barrio" required disabled>
+            <option value="">Seleccione primero la localidad...</option>
+          </select>
+          <span class="error-msg">Debe existir en DIM_TERRITORIOS para la localidad seleccionada.</span>
         </div>
 
         <div class="field full" id="f-nombre">
@@ -261,6 +270,76 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 </div>
 
 <script>
+/* ===== CATÁLOGO TERRITORIAL OFICIAL DE BARRANQUILLA =====
+   Fuente: Alcaldía Distrital de Barranquilla
+   https://barranquilla.gov.co/descubre/conoce-a-barranquilla/territorio
+   Última actualización reportada por la fuente: 27 de julio de 2024
+   Nombres conservados exactamente como aparecen publicados (sin corrección ortográfica silenciosa). */
+const CATALOGO_TERRITORIAL = {
+  "Suroccidente": [
+    "Alfonso López","Bernardo Hoyos","Buena Esperanza","California","Caribe Verde","Carlos Meisel",
+    "Ciudad Modesto","Ciudadela de la Salud","Ciudadela de Paz","Colina Campestre","Cordialidad",
+    "Corregimiento de Juan Mina","Cuchilla de Villate","El Bosque","El Carmén","El Eden","El Pueblo",
+    "El Romance","El Rubí","El Silencio","El Valle","Evaristo Sourdis","Gerlein y Villate","Kalamary",
+    "La Ceiba","La Esmeralda","La Florida","La Gloria","La Libertad","La Manga","La Paz","La Pradera",
+    "Las Colinas","Las Estrellas","Las Malvinas","Las Terrazas","Lipaya","Loma Fresca","Los Andes",
+    "Los Angeles I","Los Angeles II","Los Angeles III","Los Olivos I","Los Olivos II","Los Pinos",
+    "Los Rosales","Lucero","Me Quejo","Mercedes Sur","Nueva Colombia","Nueva Granada","Olaya",
+    "Pinar del Rio","Por Fin","Pumarejo","San Felipe","San Isidro","San Pedro Alejandrino",
+    "San Pedro Sector I","Santo Domigo","Siete de Agosto","Villa del Rosario","Villa Flor",
+    "Villas de la Cordialidad","Villas de San Pablo"
+  ],
+  "Metropolitana": [
+    "Buenos Aires","Carrizal","Cevillar","Ciudadela 20 de Julio","El Santuario","Kennedy","La Sierra",
+    "La Sierrita","Las Americas","Las Cayenas","Las Gardenias","Las Granjas","Los Continentes",
+    "Los Girasoles","San Luis","Santa María","Santo Domingo de Guzman","Sevilla Real","Siete de Abril",
+    "Sinaí","Veinte de Julio","Villa San Carlos","Villa San Pedro","Villa Sevilla","Villa Valery"
+  ],
+  "Suroriente": [
+    "Atlántico","Bellarena","Boyaca","Chiquinquira","El Campito","El Limón","El Milagro",
+    "El Parque Sector Barranquilla","José Antonio Galán","La Arboraya","La Chinita","La Luz",
+    "La Magdalena","La Unión","La Victoria","Las Dunas","Las Nieves","Las Palmas","Las Palmeras",
+    "Los Laureles","Los Trupillos","Moderno","Montes","Pasadena","Primero de Mayo El Ferry","Rebolo",
+    "San Jose","San Nicolás","San Roque","Santa Helena","Simón Bolívar","Tayrona","Universal I",
+    "Universal II","Villa Blanca","Villa del Carmén"
+  ],
+  "Norte-Centro Histórico": [
+    "Abajo","Alameda del Rio","Altos del Prado","America","Barlovento","Bellavista","Bethania",
+    "Bostón","Campo Alegre","Centro","Ciudad Jardín","Colombia","El Castillo","El Golf","El Porvenir",
+    "El Prado","El Recreo","El Rosario","El Tabor","Granadillo","La Campiña","La Concepción",
+    "La Cumbre","La Loma","Las Delicias","Las Mercedes","Las Nubes (vereda)","Los Alpes","Los Jobos",
+    "Los Nogales","Miramar","Modelo","Montecristo","Nuevo Horizonte","Paraiso","San Francisco",
+    "Santa Ana","Villa Country","Villanueva","Zona Franca","Zona Industrial"
+  ],
+  "Riomar": [
+    "Altamira","Altos de Riomar","Altos del Limón","Andalucia","Corregimiento Eduardo Santos La Playa",
+    "El Limoncito","El Poblado","La Floresta","Las Flores","Las Tres Ave Maria","Riomar","San Salvador",
+    "San Vicente","Santa Mónica","Siape","Solaire Norte","Villa Campestre","Villa Carolina",
+    "Villa del Este","Villa Santos"
+  ]
+};
+
+const selLocalidad = document.getElementById('sel-localidad');
+const selBarrio = document.getElementById('sel-barrio');
+
+function poblarBarrios(localidad){
+  selBarrio.innerHTML='';
+  if(!localidad){
+    selBarrio.disabled=true;
+    selBarrio.appendChild(new Option('Seleccione primero la localidad...',''));
+    return;
+  }
+  const barrios = CATALOGO_TERRITORIAL[localidad] || [];
+  selBarrio.disabled=false;
+  selBarrio.appendChild(new Option('Seleccione barrio / territorio...',''));
+  barrios.forEach(b=> selBarrio.appendChild(new Option(b,b)) );
+}
+
+selLocalidad.addEventListener('change', function(){
+  poblarBarrios(this.value);
+  document.getElementById('f-localidad').classList.remove('err');
+});
+
 document.getElementById('pills').addEventListener('click',e=>{
   const p=e.target.closest('.pill');
   if(!p) return;
@@ -306,6 +385,7 @@ document.getElementById('btn-reset').addEventListener('click',function(){
   document.getElementById('ok').classList.remove('show');
   document.getElementById('filelist').textContent='';
   document.getElementById('cc-desc').textContent='0';
+  poblarBarrios('');
   form.style.opacity='1';
   form.style.pointerEvents='auto';
 });
