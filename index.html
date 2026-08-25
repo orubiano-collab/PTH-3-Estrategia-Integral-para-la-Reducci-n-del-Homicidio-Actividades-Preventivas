@@ -137,12 +137,12 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 
         <div class="field" id="f-fecha">
           <label>Fecha de la actividad<span class="req">*</span></label>
-          <input type="date" required>
+          <input type="date" id="fecha" required>
           <span class="error-msg">Este campo es obligatorio.</span>
         </div>
         <div class="field" id="f-eje">
           <label>Eje estratégico<span class="req">*</span></label>
-          <select required>
+          <select id="eje_estrategico" required>
             <option value="">Seleccione...</option>
             <option>Eje 1 · Prevención Social</option>
             <option>Eje 2 · Prevención Situacional</option>
@@ -154,7 +154,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 
         <div class="field" id="f-tipo">
           <label>Tipo de actividad<span class="req">*</span></label>
-          <select required>
+          <select id="tipo_actividad" required>
             <option value="">Seleccione...</option>
             <option>Taller</option><option>Capacitación</option><option>Jornada</option>
             <option>Campaña</option><option>Evento deportivo</option><option>Otro</option>
@@ -183,25 +183,25 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 
         <div class="field full" id="f-nombre">
           <label>Nombre de la actividad<span class="req">*</span></label>
-          <input type="text" maxlength="200" placeholder="Máx. 200 caracteres" required>
+          <input type="text" id="nombre_actividad" maxlength="200" placeholder="Máx. 200 caracteres" required>
           <span class="error-msg">Este campo es obligatorio (máx. 200 caracteres).</span>
         </div>
 
         <div class="field full" id="f-desc">
           <label>Descripción<span class="req">*</span></label>
-          <textarea maxlength="1000" placeholder="Mínimo 100 caracteres" oninput="document.getElementById('cc-desc').textContent=this.value.length"></textarea>
+          <textarea id="descripcion" maxlength="1000" placeholder="Mínimo 100 caracteres" oninput="document.getElementById('cc-desc').textContent=this.value.length"></textarea>
           <span class="charcount"><span id="cc-desc">0</span>/1000 caracteres (mín. 100)</span>
           <span class="error-msg">La descripción debe tener al menos 100 caracteres.</span>
         </div>
 
         <div class="field" id="f-benef">
           <label>Número de beneficiarios<span class="req">*</span></label>
-          <input type="number" min="1" required>
+          <input type="number" id="beneficiarios" min="1" required>
           <span class="error-msg">Este campo es obligatorio.</span>
         </div>
         <div class="field" id="f-entidad">
           <label>Entidad ejecutora<span class="req">*</span></label>
-          <select required>
+          <select id="entidad_ejecutora" required>
             <option value="">Seleccione...</option>
             <option>Secretaría de Gobierno</option><option>Secretaría de Educación</option>
             <option>ICBF</option><option>SENA</option><option>Comisaría de Familia</option>
@@ -225,13 +225,13 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 
         <div class="field full" id="f-resp">
           <label>Responsable<span class="req">*</span></label>
-          <input type="text" required>
+          <input type="text" id="responsable" required>
           <span class="error-msg">Este campo es obligatorio.</span>
         </div>
 
         <div class="field full">
           <label>Resultado obtenido</label>
-          <textarea maxlength="500" placeholder="Opcional"></textarea>
+          <textarea id="resultado_obtenido" maxlength="500" placeholder="Opcional"></textarea>
         </div>
 
         <div class="field full" id="f-evid">
@@ -245,7 +245,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 
         <div class="field full">
           <label>Observaciones</label>
-          <textarea maxlength="300" placeholder="Opcional"></textarea>
+          <textarea id="observaciones" maxlength="300" placeholder="Opcional"></textarea>
         </div>
       </div>
 
@@ -353,6 +353,75 @@ document.querySelector('.file-drop input').addEventListener('change',function(){
   if(this.files.length) document.getElementById('f-evid').classList.remove('err');
 });
 
+// ════════════════════════════════════════════════════════════════
+//  CONEXIÓN A GOOGLE SHEETS
+// ════════════════════════════════════════════════════════════════
+const API_URL_HOM = "https://script.google.com/macros/s/AKfycbyrIuQUGIOGDSSylMLN4C8KsGWDWy7JxGomakNEjpWjAipw4mIhprShi6ZDsw3ZTJm6/exec";
+const TIPO_FORMULARIO = "Actividades Preventivas";
+
+function enviarAGoogleSheetsHom(datos) {
+  return new Promise((resolve, reject) => {
+    let iframe = document.getElementById('hom-hidden-iframe');
+    if (!iframe) {
+      iframe = document.createElement('iframe');
+      iframe.name = 'hom-hidden-iframe';
+      iframe.id = 'hom-hidden-iframe';
+      iframe.style.display = 'none';
+      document.body.appendChild(iframe);
+    }
+    let hform = document.getElementById('hom-hidden-form');
+    if (hform) hform.remove();
+    hform = document.createElement('form');
+    hform.id = 'hom-hidden-form';
+    hform.method = 'POST';
+    hform.action = API_URL_HOM;
+    hform.target = 'hom-hidden-iframe';
+    hform.style.display = 'none';
+    datos.tipo_formulario = TIPO_FORMULARIO;
+    Object.keys(datos).forEach(key => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = datos[key] != null ? datos[key] : '';
+      hform.appendChild(input);
+    });
+    document.body.appendChild(hform);
+    let resuelto = false;
+    const onMessage = (event) => {
+      if (event.data && (event.data.status === 'ok' || event.data.status === 'error')) {
+        resuelto = true;
+        window.removeEventListener('message', onMessage);
+        if (event.data.status === 'ok') resolve(event.data);
+        else reject(event.data);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    hform.submit();
+    setTimeout(() => {
+      if (!resuelto) { window.removeEventListener('message', onMessage); resolve({status:'ok', aviso:'timeout'}); }
+    }, 4000);
+  });
+}
+
+function recopilarDatosForm() {
+  const pills = Array.from(document.querySelectorAll('#pills .pill.sel')).map(p => p.dataset.v).join(', ');
+  return {
+    fecha: document.getElementById('fecha').value,
+    eje_estrategico: document.getElementById('eje_estrategico').value,
+    tipo_actividad: document.getElementById('tipo_actividad').value,
+    localidad: selLocalidad.value,
+    territorio: selBarrio.value,
+    nombre_actividad: document.getElementById('nombre_actividad').value,
+    descripcion: document.getElementById('descripcion').value,
+    beneficiarios: document.getElementById('beneficiarios').value,
+    entidad_ejecutora: document.getElementById('entidad_ejecutora').value,
+    poblacion_atendida: pills,
+    responsable: document.getElementById('responsable').value,
+    resultado_obtenido: document.getElementById('resultado_obtenido').value,
+    observaciones: document.getElementById('observaciones').value
+  };
+}
+
 const form=document.getElementById('frm');
 form.addEventListener('submit',function(e){
   e.preventDefault();
@@ -373,10 +442,28 @@ form.addEventListener('submit',function(e){
     document.querySelector('.field.err').scrollIntoView({behavior:'smooth',block:'center'});
     return;
   }
-  document.getElementById('ok').classList.add('show');
-  document.getElementById('ok').scrollIntoView({behavior:'smooth',block:'center'});
-  form.style.opacity='.45';
-  form.style.pointerEvents='none';
+
+  if (!API_URL_HOM || API_URL_HOM.indexOf('PEGAR_AQUI') !== -1) {
+    alert('⚠️ Falta configurar la URL del Apps Script (API_URL_HOM) en el código de este formulario.');
+    return;
+  }
+
+  const btnSubmit = form.querySelector('.btn-submit');
+  const textoOriginal = btnSubmit.textContent;
+  btnSubmit.disabled = true;
+  btnSubmit.textContent = '⏳ Guardando...';
+
+  enviarAGoogleSheetsHom(recopilarDatosForm()).then(() => {
+    document.getElementById('ok').classList.add('show');
+    document.getElementById('ok').scrollIntoView({behavior:'smooth',block:'center'});
+    form.style.opacity='.45';
+    form.style.pointerEvents='none';
+  }).catch(() => {
+    alert('⚠️ Ocurrió un problema al guardar. Verifique su conexión e intente nuevamente.');
+  }).finally(() => {
+    btnSubmit.disabled = false;
+    btnSubmit.textContent = textoOriginal;
+  });
 });
 
 document.getElementById('btn-reset').addEventListener('click',function(){
